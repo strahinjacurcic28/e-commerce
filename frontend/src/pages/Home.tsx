@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import ProductCard from '../components/products/ProductCard'
 import { products } from '../data/products'
+import { mapBackendProduct, productApi } from '../lib/api'
+import type { Product } from '../types/product'
 
 const categoryCards = [
   {
@@ -25,6 +28,31 @@ const categoryCards = [
 ]
 
 function Home() {
+  const [featuredProducts, setFeaturedProducts] = useState<Product[]>(products.slice(0, 4))
+
+  useEffect(() => {
+    let isMounted = true
+
+    productApi
+      .getFeatured()
+      .then((response) => {
+        if (!isMounted) {
+          return
+        }
+
+        setFeaturedProducts(response.map(mapBackendProduct))
+      })
+      .catch(() => {
+        if (isMounted) {
+          setFeaturedProducts(products.slice(0, 4))
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
   return (
     <div className="bg-[#f8f7f5] text-black transition-colors duration-200 dark:bg-[#111111] dark:text-white">
       <section className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:px-8 lg:py-16">
@@ -45,7 +73,7 @@ function Home() {
                 Shop collection
               </button>
             </Link>
-            <Link to="/login">
+            <Link to={localStorage.getItem('nova-token') ? '/account' : '/login'}>
               <button className="inline-flex items-center justify-center border border-gray-300 bg-white px-6 py-3 text-sm font-medium uppercase tracking-[0.15em] text-black transition hover:border-black">
                 Account
               </button>
@@ -133,7 +161,7 @@ function Home() {
         </div>
 
         <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
-          {products.slice(0, 4).map((product) => (
+          {featuredProducts.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>

@@ -1,11 +1,13 @@
 import app from './app.js'
-import { db, testDatabaseConnection } from './config/db.js'
+import { db, ensureSeedData, testDatabaseConnection } from './config/db.js'
 import { env } from './config/env.js'
 
 const startServer = async () => {
   try {
     await testDatabaseConnection()
     console.log('Database connection successful.')
+
+    await ensureSeedData()
 
     app.listen(env.PORT, () => {
       console.log(`NOVA backend running on http://localhost:${env.PORT}`)

@@ -6,6 +6,9 @@ import morgan from 'morgan'
 import { env } from './config/env.js'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js'
 import authRoutes from './routes/auth.routes.js'
+import cartRoutes from './routes/cart.routes.js'
+import orderRoutes from './routes/orders.routes.js'
+import productRoutes from './routes/products.routes.js'
 
 const app = express()
 
@@ -29,6 +32,9 @@ app.get('/api/health', (_req, res) => {
 })
 
 app.use('/api/auth', authRoutes)
+app.use('/api/products', productRoutes)
+app.use('/api/cart', cartRoutes)
+app.use('/api/orders', orderRoutes)
 
 app.use(notFoundHandler)
 app.use(errorHandler)

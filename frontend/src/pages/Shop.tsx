@@ -1,31 +1,58 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 
 import ProductFilters from '../components/products/ProductFilters'
 import ProductGrid from '../components/products/ProductGrid'
 import { products } from '../data/products'
+import { mapBackendProduct, productApi } from '../lib/api'
 import type { Product } from '../types/product'
 
 function Shop() {
+  const [allProducts, setAllProducts] = useState<Product[]>(products)
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [selectedSizes, setSelectedSizes] = useState<string[]>([])
   const [maxPrice, setMaxPrice] = useState(320)
   const [sortBy, setSortBy] = useState<'featured' | 'low-high' | 'high-low' | 'newest'>('featured')
 
-  const sizeOptions = [...new Set(products.flatMap((product) => product.sizes))]
+  useEffect(() => {
+    let isMounted = true
+
+    productApi
+      .getProducts()
+      .then((response) => {
+        if (!isMounted) {
+          return
+        }
+
+        setAllProducts(response.map(mapBackendProduct))
+      })
+      .catch(() => {
+        if (isMounted) {
+          setAllProducts(products)
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  const sizeOptions = useMemo(
+    () => [...new Set(allProducts.flatMap((product) => product.sizes))],
+    [allProducts],
+  )
 
   const filteredProducts = useMemo(() => {
     const normalizedQuery = searchTerm.trim().toLowerCase()
 
-    const filtered = products.filter((product) => {
+    const filtered = allProducts.filter((product) => {
       const matchesQuery =
         normalizedQuery.length === 0 ||
         product.name.toLowerCase().includes(normalizedQuery) ||
         product.description.toLowerCase().includes(normalizedQuery)
 
-      const matchesCategory =
-        selectedCategory === 'All' || product.category === selectedCategory
+      const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory
 
       const matchesSize =
         selectedSizes.length === 0 || selectedSizes.some((size) => product.sizes.includes(size))
@@ -39,13 +66,13 @@ function Shop() {
       case 'low-high':
         return [...filtered].sort((a, b) => (a.salePrice ?? a.price) - (b.salePrice ?? b.price))
       case 'high-low':
-        return [...filtered].sort((a, b) => (b.salePrice ?? b.price) - (a.salePrice ?? a.price))
+        return [...filtered].sort((a, b) => (b.salePrice ?? b.price) - (a.salePrice ?? b.price))
       case 'newest':
         return [...filtered].sort((a, b) => Number(Boolean(b.newArrival)) - Number(Boolean(a.newArrival)))
       default:
         return filtered
     }
-  }, [searchTerm, selectedCategory, selectedSizes, maxPrice, sortBy])
+  }, [allProducts, searchTerm, selectedCategory, selectedSizes, maxPrice, sortBy])
 
   const handleSizeChange = (value: string) => {
     if (value === 'all') {
@@ -83,7 +110,7 @@ function Shop() {
 
       <div className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
         <ProductFilters
-          categories={['All', ...new Set(products.map((product) => product.category))]}
+          categories={['All', ...new Set(allProducts.map((product) => product.category))]}
           sizes={sizeOptions}
           selectedCategory={selectedCategory}
           selectedSizes={selectedSizes}

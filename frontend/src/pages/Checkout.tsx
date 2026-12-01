@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { Link } from 'react-router'
 
 import Button from '../components/common/Button'
 import Input from '../components/common/Input'
+import { authApi, authStorage, cartApi, orderApi } from '../lib/api'
 import type { CartItem } from '../types/product'
 
 const CART_KEY = 'nova-cart'
@@ -11,6 +12,8 @@ const CART_KEY = 'nova-cart'
 function Checkout() {
   const [paymentMethod, setPaymentMethod] = useState('Card')
   const [orderPlaced, setOrderPlaced] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -24,6 +27,31 @@ function Checkout() {
     cvc: '',
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    const token = authStorage.getToken()
+
+    if (!token) {
+      return
+    }
+
+    const loadProfile = async () => {
+      try {
+        const response = await authApi.me()
+        const fullName = `${response.user.firstName} ${response.user.lastName}`.trim()
+
+        setFormData((current) => ({
+          ...current,
+          fullName: current.fullName || fullName,
+          email: current.email || response.user.email,
+        }))
+      } catch {
+        // Ignore profile loading failures and leave the form editable.
+      }
+    }
+
+    void loadProfile()
+  }, [])
 
   const cartItems = useMemo<CartItem[]>(() => {
     if (typeof window === 'undefined') {
@@ -73,7 +101,7 @@ function Checkout() {
     return nextErrors
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const nextErrors = validateForm()
 
@@ -82,8 +110,51 @@ function Checkout() {
       return
     }
 
-    setOrderPlaced(true)
-    window.localStorage.removeItem(CART_KEY)
+    if (!authStorage.getToken()) {
+      setSubmitError('Please log in before placing an order.')
+      return
+    }
+
+    if (cartItems.length === 0) {
+      setSubmitError('Your cart is empty.')
+      return
+    }
+
+    setIsSubmitting(true)
+    setSubmitError('')
+
+    try {
+      for (const item of cartItems) {
+        await cartApi.addItem({
+          productId: Number(item.productId),
+          size: item.size,
+          color: item.color,
+          quantity: item.quantity,
+        })
+      }
+
+      await orderApi.create({
+        address: {
+          fullName: formData.fullName,
+          phone: '',
+          line1: formData.address,
+          city: formData.city,
+          state: '',
+          postalCode: formData.postalCode,
+          country: formData.country,
+          isDefault: true,
+        },
+        paymentMethod,
+        shippingCost: shipping,
+      })
+
+      setOrderPlaced(true)
+      window.localStorage.removeItem(CART_KEY)
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Something went wrong while placing your order.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   if (orderPlaced) {
@@ -246,9 +317,13 @@ function Checkout() {
             </div>
           </div>
 
+          {submitError ? (
+            <p className="mt-4 text-sm text-red-600 dark:text-red-400">{submitError}</p>
+          ) : null}
+
           <div className="mt-8">
-            <Button type="submit" fullWidth>
-              Place order
+            <Button type="submit" fullWidth disabled={isSubmitting}>
+              {isSubmitting ? 'Placing order...' : 'Place order'}
             </Button>
           </div>
         </aside>

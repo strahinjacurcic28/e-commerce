@@ -1,11 +1,15 @@
 import { NavLink } from 'react-router'
 
+import { authStorage } from '../../lib/api'
+
 interface NavbarProps {
   theme: 'light' | 'dark'
   onToggleTheme: () => void
 }
 
 function Navbar({ theme, onToggleTheme }: NavbarProps) {
+  const token = authStorage.getToken()
+
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     isActive
       ? 'text-black font-semibold dark:text-white'
@@ -21,7 +25,7 @@ function Navbar({ theme, onToggleTheme }: NavbarProps) {
         <NavLink to="/" className={linkClass}>Home</NavLink>
         <NavLink to="/shop" className={linkClass}>Shop</NavLink>
         <NavLink to="/cart" className={linkClass}>Cart</NavLink>
-        <NavLink to="/login" className={linkClass}>Account</NavLink>
+        <NavLink to={token ? '/account' : '/login'} className={linkClass}>Account</NavLink>
 
         <button
           type="button"

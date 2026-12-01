@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 
 import Button from '../components/common/Button'
 import Input from '../components/common/Input'
+import { authApi, authStorage } from '../lib/api'
 
 function Login() {
+  const navigate = useNavigate()
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -13,13 +15,15 @@ function Login() {
   })
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
   const [submitted, setSubmitted] = useState(false)
+  const [apiError, setApiError] = useState('')
 
   const handleChange = (field: 'email' | 'password') => (event: ChangeEvent<HTMLInputElement>) => {
     setFormData((current) => ({ ...current, [field]: event.target.value }))
     setErrors((current) => ({ ...current, [field]: '' }))
+    setApiError('')
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     const nextErrors: { email?: string; password?: string } = {}
@@ -32,7 +36,18 @@ function Login() {
       return
     }
 
-    setSubmitted(true)
+    try {
+      const result = await authApi.login({
+        email: formData.email,
+        password: formData.password,
+      })
+
+      authStorage.setToken(result.token)
+      setSubmitted(true)
+      setTimeout(() => navigate('/account'), 800)
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : 'Unable to login')
+    }
   }
 
   return (
@@ -45,6 +60,10 @@ function Login() {
           <div className="rounded border border-green-200 bg-green-50 p-4 text-sm text-green-800">
             Login successful. Welcome back to NOVA.
           </div>
+        ) : null}
+
+        {apiError ? (
+          <div className="mb-4 rounded border border-red-200 bg-red-50 p-4 text-sm text-red-700">{apiError}</div>
         ) : null}
 
         <form onSubmit={handleSubmit} className="space-y-5">

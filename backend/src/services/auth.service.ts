@@ -15,6 +15,13 @@ export interface LoginInput {
   password: string
 }
 
+export interface UpdateProfileInput {
+  firstName?: string
+  lastName?: string
+  email?: string
+  password?: string
+}
+
 const sanitizeUser = (user: {
   id: number
   first_name: string
@@ -88,5 +95,36 @@ export const getCurrentUser = async (id: number) => {
 
   return {
     user: sanitizeUser(user),
+  }
+}
+
+export const updateUserProfile = async (id: number, input: UpdateProfileInput) => {
+  const user = await findUserById(id)
+
+  if (!user) {
+    throw new AppError(404, 'User not found')
+  }
+
+  const nextFirstName = input.firstName?.trim() ?? user.first_name
+  const nextLastName = input.lastName?.trim() ?? user.last_name
+  const nextEmail = input.email?.trim().toLowerCase() ?? user.email
+
+  if (nextEmail !== user.email) {
+    const existingUser = await findUserByEmail(nextEmail)
+
+    if (existingUser && existingUser.id !== id) {
+      throw new AppError(409, 'An account with this email already exists')
+    }
+  }
+
+  const updatedUser = await (await import('../repositories/user.repository.js')).updateUserById(id, {
+    first_name: nextFirstName,
+    last_name: nextLastName,
+    email: nextEmail,
+    password_hash: input.password ? await (await import('../utils/password.js')).hashPassword(input.password) : undefined,
+  })
+
+  return {
+    user: sanitizeUser(updatedUser!),
   }
 }

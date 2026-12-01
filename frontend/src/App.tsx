@@ -3,6 +3,7 @@ import { Routes, Route } from 'react-router'
 
 import Footer from './components/layout/Footer'
 import Navbar from './components/layout/Navbar'
+import Account from './pages/Account'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
 import Home from './pages/Home'
@@ -33,6 +34,7 @@ function App() {
           <Route path="/product/:id" element={<ProductDetails />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/checkout" element={<Checkout />} />
+          <Route path="/account" element={<Account />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
         </Routes>

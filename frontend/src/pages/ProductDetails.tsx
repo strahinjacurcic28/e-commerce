@@ -1,19 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
 import Button from '../components/common/Button'
 import ProductCard from '../components/products/ProductCard'
 import { products } from '../data/products'
-import type { CartItem } from '../types/product'
+import { mapBackendProduct, productApi } from '../lib/api'
+import type { Product, CartItem } from '../types/product'
 
 function ProductDetails() {
   const { id } = useParams()
-
-  const product = useMemo(
-    () => products.find((item) => item.id === id),
-    [id],
-  )
-
+  const [product, setProduct] = useState<Product | null>(null)
   const [selectedImage, setSelectedImage] = useState(0)
   const [selectedSizes, setSelectedSizes] = useState<string[]>([])
   const [selectedColor, setSelectedColor] = useState('')
@@ -21,10 +17,40 @@ function ProductDetails() {
   const [isAdded, setIsAdded] = useState(false)
 
   useEffect(() => {
+    if (!id) {
+      setProduct(null)
+      return
+    }
+
+    let isMounted = true
+
+    productApi
+      .getProduct(Number(id))
+      .then((response) => {
+        if (!isMounted) {
+          return
+        }
+
+        setProduct(mapBackendProduct(response))
+      })
+      .catch(() => {
+        if (!isMounted) {
+          return
+        }
+
+        setProduct(products.find((item) => item.id === id) ?? null)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [id])
+
+  useEffect(() => {
     if (!product) return
 
-    setSelectedSizes([product.sizes[0]])
-    setSelectedColor(product.colors[0])
+    setSelectedSizes(product.sizes.length > 0 ? [product.sizes[0]] : [])
+    setSelectedColor(product.colors[0] ?? '')
     setSelectedImage(0)
     setQuantity(1)
     setIsAdded(false)
